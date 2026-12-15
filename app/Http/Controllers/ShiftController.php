@@ -5,17 +5,29 @@ namespace App\Http\Controllers;
 use App\Models\ActivityLog;
 use App\Models\Shift;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 
 class ShiftController extends Controller
 {
-    public function open()
+    public function open(Request $request)
     {
         $existing = Shift::findOpenFor();
         if ($existing) {
             return response()->json(['shift' => $existing, 'already_open' => true]);
         }
 
-        $shift = Shift::openFor(logMessage: 'فتح شيفت');
+        $validated = $request->validate([
+            'opening_balance' => 'required|numeric|min:0',
+        ], [
+            'opening_balance.required' => 'الرصيد الافتتاحي مطلوب',
+            'opening_balance.numeric' => 'الرصيد الافتتاحي يجب أن يكون رقماً',
+            'opening_balance.min' => 'الرصيد الافتتاحي لا يمكن أن يكون سالباً',
+        ]);
+
+        $shift = Shift::openFor(
+            logMessage: 'فتح شيفت',
+            openingBalance: (float) $validated['opening_balance']
+        );
 
         return response()->json(['shift' => $shift]);
     }
@@ -63,15 +75,30 @@ class ShiftController extends Controller
             "إغلاق شيفت - المبيعات: {$summary['total_sales']} - العجز/الزيادة: " . ($actualCash - $summary['expected_cash'])
         );
 
-        return response()->json([
+        $response = [
             'success' => true,
             'message' => 'تم إغلاق الشيفت بنجاح',
-            'redirect' => route('login'),
-        ]);
+        ];
+
+        if (Auth::user()->isCashier()) {
+            Auth::logout();
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
+            $response['redirect'] = route('login');
+            $response['logout'] = true;
+        } else {
+            $response['redirect'] = route('pos.index');
+            $response['logout'] = false;
+        }
+
+        return response()->json($response);
     }
 
     public function current()
     {
-        return response()->json(['shift' => Shift::findOpenFor()]);
+        return response()->json([
+            'shift' => Shift::findOpenFor(),
+            'suggested_opening_balance' => Shift::suggestedOpeningBalance(),
+        ]);
     }
 }

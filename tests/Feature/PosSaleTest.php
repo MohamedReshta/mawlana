@@ -19,6 +19,11 @@ class PosSaleTest extends TestCase
     {
         $user = User::factory()->create(['role' => 'cashier']);
         $product = $this->createProduct();
+        Shift::create([
+            'user_id' => $user->id,
+            'opened_at' => now(),
+            'opening_balance' => 0,
+        ]);
 
         $response = $this->actingAs($user)->postJson('/pos/complete', [
             'payment_method' => 'cash',
@@ -63,6 +68,11 @@ class PosSaleTest extends TestCase
     {
         $user = User::factory()->create(['role' => 'cashier']);
         $product = $this->createProduct();
+        Shift::create([
+            'user_id' => $user->id,
+            'opened_at' => now(),
+            'opening_balance' => 0,
+        ]);
 
         $this->actingAs($user)->postJson('/pos/complete', [
             'payment_method' => 'credit',
@@ -160,6 +170,75 @@ class PosSaleTest extends TestCase
         ])->assertUnprocessable();
 
         $this->assertNull($shift->fresh()->closed_at);
+    }
+
+    public function test_cashier_shift_requires_opening_and_uses_previous_actual_cash_by_default(): void
+    {
+        $user = User::factory()->create(['role' => 'cashier']);
+
+        $this->actingAs($user)->postJson('/pos/complete', [
+            'payment_method' => 'cash',
+            'paid_amount' => 25,
+            'items' => [[
+                'product_id' => $this->createProduct()->id,
+                'quantity' => 1,
+            ]],
+        ])->assertUnprocessable()
+            ->assertJsonValidationErrors('shift');
+
+        $previous = Shift::create([
+            'user_id' => $user->id,
+            'opened_at' => now()->subDay(),
+            'closed_at' => now()->subHour(),
+            'opening_balance' => 50,
+            'actual_cash' => 175,
+        ]);
+
+        $response = $this->actingAs($user)->postJson('/pos/shift/open', [
+            'opening_balance' => 175,
+        ]);
+
+        $response->assertOk();
+        $this->assertSame(175.0, (float) Shift::findOpenFor($user->id)->opening_balance);
+        $this->assertSame(175.0, Shift::suggestedOpeningBalance($user->id));
+        $this->assertNotNull($previous->fresh()->closed_at);
+    }
+
+    public function test_cashier_is_logged_out_after_closing_shift_but_admin_stays_on_pos(): void
+    {
+        $cashier = User::factory()->create(['role' => 'cashier']);
+        $cashierShift = Shift::create([
+            'user_id' => $cashier->id,
+            'opened_at' => now(),
+            'opening_balance' => 0,
+        ]);
+
+        $this->actingAs($cashier)->postJson('/pos/shift/close', [
+            'actual_cash' => 0,
+        ])->assertOk()
+            ->assertJson([
+                'logout' => true,
+                'redirect' => route('login'),
+            ]);
+        $this->assertGuest();
+        $this->assertNotNull($cashierShift->fresh()->closed_at);
+
+        $admin = User::factory()->create(['role' => 'admin']);
+        $adminShift = Shift::create([
+            'user_id' => $admin->id,
+            'opened_at' => now(),
+            'opening_balance' => 0,
+        ]);
+
+        $this->actingAs($admin)->postJson('/pos/shift/close', [
+            'actual_cash' => 0,
+        ])->assertOk()
+            ->assertJson([
+                'logout' => false,
+                'redirect' => route('pos.index'),
+            ]);
+        $this->assertAuthenticatedAs($admin);
+        $this->assertNotNull($adminShift->fresh()->closed_at);
     }
 
     private function createProduct(): Product

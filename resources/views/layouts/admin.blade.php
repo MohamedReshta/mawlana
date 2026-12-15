@@ -55,7 +55,7 @@
         <a href="{{ route('admin.dashboard') }}" class="{{ request()->routeIs('admin.dashboard') ? 'active' : '' }}">لوحة التحكم</a>
         <a href="{{ route('pos.index') }}">نقطة البيع</a>
         <a href="{{ route('admin.users.index') }}" class="{{ request()->routeIs('admin.users.*') ? 'active' : '' }}">الموظفين</a>
-        <a href="{{ route('admin.suppliers.index') }}" class="{{ request()->routeIs('admin.suppliers.*') ? 'active' : '' }}">الموردين</a>
+        <a href="{{ route('admin.suppliers.index') }}" class="{{ request()->routeIs('admin.suppliers.*') ? 'active' : '' }}">التجار / الشركات</a>
         <a href="{{ route('admin.customers.index') }}" class="{{ request()->routeIs('admin.customers.*') ? 'active' : '' }}">الزبائن</a>
         <a href="{{ route('admin.credits.index') }}" class="{{ request()->routeIs('admin.credits.*') ? 'active' : '' }}">ديون العملاء</a>
         <a href="{{ route('admin.capital.index') }}" class="{{ request()->routeIs('admin.capital.*') ? 'active' : '' }}">تقييم رأس المال</a>

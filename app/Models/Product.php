@@ -14,13 +14,14 @@ class Product extends Model
 
     protected $fillable = [
         'supplier_id', 'name', 'barcode', 'purchase_price', 'sale_price',
-        'quantity', 'min_quantity', 'image', 'expiry_date', 'has_package',
+        'quantity', 'min_quantity', 'image', 'production_date', 'expiry_date', 'has_package',
         'package_name', 'units_per_package'
     ];
 
     protected $casts = [
         'purchase_price' => 'decimal:2',
         'sale_price' => 'decimal:2',
+        'production_date' => 'date',
         'expiry_date' => 'date',
         'has_package' => 'boolean',
     ];

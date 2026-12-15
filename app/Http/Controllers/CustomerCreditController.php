@@ -27,6 +27,32 @@ class CustomerCreditController extends Controller
         return view('credits.index', compact('credits', 'status', 'totalUnpaid'));
     }
 
+    public function show(CustomerCredit $credit)
+    {
+        $customer = $credit->customer;
+        $credits = CustomerCredit::with([
+            'user',
+            'sale.saleItems.product',
+        ])
+            ->where('customer_id', $credit->customer_id)
+            ->unpaid()
+            ->orderBy('created_at')
+            ->orderBy('id')
+            ->get();
+
+        $totalDebt = (float) $credits->sum('total_amount');
+        $totalPaid = (float) $credits->sum('paid_amount');
+        $remainingBalance = (float) $credits->sum('remaining_amount');
+
+        return view('credits.show', compact(
+            'customer',
+            'credits',
+            'totalDebt',
+            'totalPaid',
+            'remainingBalance'
+        ));
+    }
+
     public function creditCustomers()
     {
         $rows = CustomerCredit::unpaid()
@@ -60,6 +86,7 @@ class CustomerCreditController extends Controller
             'notes' => 'nullable|string|max:500',
         ]);
 
+        $customer = Customer::find($data['customer_id']);
         $amount = (float) $data['amount'];
 
         $credit = CustomerCredit::create([
@@ -72,7 +99,6 @@ class CustomerCreditController extends Controller
             'notes' => $data['notes'] ?? null,
         ]);
 
-        $customer = Customer::find($data['customer_id']);
         ActivityLog::log(
             'customer_credit_created',
             CustomerCredit::class,

@@ -1,9 +1,9 @@
 @extends('layouts.admin')
 
-@section('title', $supplier->exists ? 'تعديل مورد' : 'إضافة مورد')
+@section('title', $supplier->exists ? 'تعديل تاجر / شركة' : 'إضافة تاجر / شركة')
 
 @section('content')
-<h1 class="page-title">{{ $supplier->exists ? 'تعديل مورد' : 'إضافة مورد' }}</h1>
+<h1 class="page-title">{{ $supplier->exists ? 'تعديل تاجر / شركة' : 'إضافة تاجر / شركة' }}</h1>
 
 <div class="card" style="max-width:500px">
     <form method="POST" action="{{ $supplier->exists ? route('admin.suppliers.update', $supplier) : route('admin.suppliers.store') }}">
@@ -23,12 +23,9 @@
         </div>
         @if(!$supplier->exists)
         <div class="form-group">
-            <label>الدين (اختياري)</label>
-            <input type="number" name="credit_given" step="0.01" value="{{ old('credit_given', 0) }}">
-        </div>
-        <div class="form-group">
-            <label>المتبقي (اختياري)</label>
-            <input type="number" name="credit_remaining" step="0.01" value="{{ old('credit_remaining', 0) }}">
+            <label>مستحقات بداية التعامل (اختياري)</label>
+            <input type="number" name="credit_given" step="0.01" min="0" value="{{ old('credit_given', 0) }}">
+            <small style="display:block;margin-top:.35rem;color:#64748b">سيُسجل المبلغ نفسه كرصيد مستحق على التاجر / الشركة.</small>
         </div>
         @endif
         <div class="flex gap-2" style="margin-top:1rem">

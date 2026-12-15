@@ -12,19 +12,26 @@ class ReportController extends Controller
 {
     public function index(Request $request)
     {
-        $period = $request->get('period', 'month');
-        $date = $request->get('date', $period === 'day' ? now()->format('Y-m-d') : now()->format('Y-m'));
+        $period = $request->validate([
+            'period' => ['sometimes', 'in:day,month'],
+        ])['period'] ?? 'month';
+        $date = $request->validate([
+            'date' => ['sometimes', 'date_format:' . ($period === 'day' ? 'Y-m-d' : 'Y-m')],
+        ])['date'] ?? now()->format($period === 'day' ? 'Y-m-d' : 'Y-m');
 
         if ($period === 'day') {
-            $sales = Sale::whereDate('created_at', $date)->with('saleItems.product')->get();
+            $salesQuery = Sale::whereDate('created_at', $date);
         } else {
             $year = substr($date, 0, 4);
             $month = substr($date, 5, 2);
-            $sales = Sale::whereYear('created_at', $year)->whereMonth('created_at', $month)->with('saleItems.product')->get();
+            $salesQuery = Sale::whereYear('created_at', $year)->whereMonth('created_at', $month);
         }
 
-        $totalSales = $sales->sum('total');
-        $totalProfit = $sales->sum('profit');
+        $salesSummary = $salesQuery
+            ->selectRaw('COALESCE(SUM(total), 0) as total_sales, COALESCE(SUM(profit), 0) as total_profit')
+            ->first();
+        $totalSales = (float) $salesSummary->total_sales;
+        $totalProfit = (float) $salesSummary->total_profit;
 
         $topProducts = Sale::join('sale_items', 'sales.id', '=', 'sale_items.sale_id')
             ->join('products', 'sale_items.product_id', '=', 'products.id')
@@ -53,6 +60,6 @@ class ReportController extends Controller
             ->limit(10)
             ->get();
 
-        return view('admin.reports.index', compact('sales', 'totalSales', 'totalProfit', 'topProducts', 'topCustomers', 'period', 'date'));
+        return view('admin.reports.index', compact('totalSales', 'totalProfit', 'topProducts', 'topCustomers', 'period', 'date'));
     }
 }

@@ -80,7 +80,12 @@ class PosController extends Controller
                     );
                 }
 
-                $shift = Shift::findOpenFor() ?? Shift::openFor(logMessage: 'فتح شيفت تلقائي');
+                $shift = Shift::findOpenFor();
+                if (! $shift) {
+                    throw ValidationException::withMessages([
+                        'shift' => 'يجب بدء الشيفت وإدخال الرصيد الافتتاحي قبل تسجيل المبيعات.',
+                    ]);
+                }
 
                 $sale = Sale::create([
                     'user_id' => auth()->id(),

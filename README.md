@@ -33,6 +33,18 @@ php artisan serve
 وفريدتين في `SEED_ADMIN_PASSWORD` و`SEED_CASHIER_PASSWORD` داخل `.env` قبل تشغيل
 الأمر. لا ترفع ملف `.env` إلى GitHub.
 
+## حماية لوحة التحكم وتقييم رأس المال
+
+تتطلب لوحة التحكم وتقييم رأس المال إدخال رقم سري إضافي مرة واحدة لكل جلسة أدمن.
+عيّن `ADMIN_PROTECTED_PAGES_PIN_HASH` في `.env` إلى ناتج الأمر التالي، مع
+استبدال القيمة برقمك السري الخاص:
+
+```bash
+php -r "echo password_hash('your-4-digit-pin', PASSWORD_BCRYPT), PHP_EOL;"
+```
+
+لا تضع الرقم السري نفسه أو قيمة الـ hash في ملفات المشروع أو GitHub.
+
 ## المميزات
 
 ### للموظف (كاشير)

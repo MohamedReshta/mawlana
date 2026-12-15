@@ -3,6 +3,7 @@
 use App\Http\Controllers\Admin\ActivityLogController;
 use App\Http\Controllers\Admin\CustomerController;
 use App\Http\Controllers\Admin\DashboardController;
+use App\Http\Controllers\Admin\AdminAccessController;
 use App\Http\Controllers\Admin\InventoryController;
 use App\Http\Controllers\Admin\ProductController;
 use App\Http\Controllers\Admin\ReportController;
@@ -32,18 +33,22 @@ Route::middleware('auth')->group(function () {
     Route::get('/pos/search', [PosController::class, 'searchProduct'])->name('pos.search');
     Route::get('/pos/barcode/{barcode}', [PosController::class, 'getProductByBarcode'])->name('pos.barcode');
     Route::post('/pos/complete', [PosController::class, 'completeSale'])->name('pos.complete');
+    Route::get('/pos/shift/current', [PosShiftController::class, 'current'])->name('pos.shift.current');
     Route::post('/pos/shift/open', [PosShiftController::class, 'open'])->name('pos.shift.open');
     Route::get('/pos/shift/details', [PosShiftController::class, 'getOpenShiftDetails'])->name('pos.shift.details');
     Route::post('/pos/shift/close', [PosShiftController::class, 'close'])->name('pos.shift.close');
 
     // Admin فقط
     Route::prefix('admin')->name('admin.')->middleware('admin')->group(function () {
-        Route::get('/', [DashboardController::class, 'index'])->name('dashboard');
+        Route::post('access', [AdminAccessController::class, 'verify'])
+            ->middleware('throttle:5,1')
+            ->name('access.verify');
+        Route::get('/', [DashboardController::class, 'index'])->middleware('admin.pin')->name('dashboard');
         Route::resource('users', UserController::class)->except('show');
         Route::resource('suppliers', SupplierController::class);
         Route::post('suppliers/{supplier}/payment', [SupplierController::class, 'addPayment'])->name('suppliers.payment');
         Route::post('suppliers/{supplier}/credit', [SupplierController::class, 'addCredit'])->name('suppliers.credit');
-        Route::get('customers', [CustomerController::class, 'index'])->name('customers.index');
+        Route::resource('customers', CustomerController::class)->except('show');
         Route::resource('products', ProductController::class);
         Route::get('inventory', [InventoryController::class, 'index'])->name('inventory.index');
         Route::post('inventory/adjust-single', [InventoryController::class, 'adjustSingle'])->name('inventory.adjust-single');
@@ -60,8 +65,9 @@ Route::middleware('auth')->group(function () {
         Route::get('credits/customers', [CustomerCreditController::class, 'creditCustomers'])->name('credits.customers');
         Route::post('credits', [CustomerCreditController::class, 'store'])->name('credits.store');
         Route::post('credits/pay', [CustomerCreditController::class, 'payCredit'])->name('credits.pay');
+        Route::get('credits/{credit}', [CustomerCreditController::class, 'show'])->name('credits.show');
         Route::post('credits/{credit}/settle', [CustomerCreditController::class, 'markAsPaid'])->name('credits.settle');
-        Route::get('capital', [CapitalEvaluationController::class, 'index'])->name('capital.index');
-        Route::post('capital', [CapitalEvaluationController::class, 'store'])->name('capital.store');
+        Route::get('capital', [CapitalEvaluationController::class, 'index'])->middleware('admin.pin')->name('capital.index');
+        Route::post('capital', [CapitalEvaluationController::class, 'store'])->middleware('admin.pin')->name('capital.store');
     });
 });

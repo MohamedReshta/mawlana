@@ -80,11 +80,13 @@
                 <td>{{ $credit->created_at->format('Y-m-d H:i') }}</td>
                 <td>
                     @if($credit->status === 'unpaid' && $credit->remaining_amount > 0)
+                    <a href="{{ route('admin.credits.show', $credit) }}" class="btn btn-secondary" style="padding:0.35rem 0.75rem">تفاصيل</a>
                     <form action="{{ route('admin.credits.settle', $credit) }}" method="POST" style="display:inline">
                         @csrf
                         <button type="submit" class="btn btn-primary" style="padding:0.35rem 0.75rem">تسديد كامل</button>
                     </form>
                     @else
+                    <a href="{{ route('admin.credits.show', $credit) }}" class="btn btn-secondary" style="padding:0.35rem 0.75rem">تفاصيل</a>
                     <span class="text-green">مسدد</span>
                     @endif
                 </td>

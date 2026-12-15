@@ -91,6 +91,27 @@
 </div>
 @include('admin.partials.payment_modal')
 
+<!-- Open Shift Modal -->
+<div class="modal fade" id="openShiftModal" tabindex="-1" role="dialog" aria-labelledby="openShiftModalLabel" aria-hidden="true" data-bs-backdrop="static" data-bs-keyboard="false" style="direction: rtl;">
+    <div class="modal-dialog" role="document">
+        <div class="modal-content">
+            <div class="modal-header" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white;">
+                <h5 class="modal-title" id="openShiftModalLabel">بدء شيفت جديد</h5>
+            </div>
+            <div class="modal-body" style="padding: 2rem;">
+                <label for="openingBalanceInput" style="font-weight: 600;">الرصيد الافتتاحي في الدرج</label>
+                <input type="number" id="openingBalanceInput" class="form-control form-control-lg"
+                       step="0.01" min="0" value="0"
+                       style="margin-top: 0.5rem;">
+                <small id="openingBalanceHint" class="text-muted d-block mt-2"></small>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-primary btn-lg" id="btnConfirmOpenShift">بدء الشيفت</button>
+            </div>
+        </div>
+    </div>
+</div>
+
 <!-- Close Shift Modal -->
 <div class="modal fade" id="closeShiftModal" tabindex="-1" role="dialog" aria-labelledby="closeShiftModalLabel" aria-hidden="true" style="direction: rtl;">
     <div class="modal-dialog modal-lg" role="document">
@@ -277,6 +298,64 @@ async function completeSale(method) {
     try{
         await window.confirmPayment(payload);
     }catch(e){ console.error(e); }
+}
+
+async function ensureShiftIsOpen() {
+    try {
+        const res = await fetch('/pos/shift/current', {
+            headers: { 'Accept': 'application/json' }
+        });
+        const data = await res.json();
+        if (data.shift) return;
+
+        const input = document.getElementById('openingBalanceInput');
+        input.value = parseFloat(data.suggested_opening_balance || 0).toFixed(2);
+        const hint = document.getElementById('openingBalanceHint');
+        hint.textContent = parseFloat(data.suggested_opening_balance || 0) > 0
+            ? 'تم تعبئة الرصيد تلقائياً من آخر شيفت مغلق.'
+            : 'أدخل الرصيد الموجود في الدرج عند بدء الشيفت.';
+
+        const modal = new bootstrap.Modal(document.getElementById('openShiftModal'));
+        modal.show();
+    } catch (e) {
+        alert('تعذر التحقق من حالة الشيفت: ' + e.message);
+    }
+}
+
+async function confirmOpenShift() {
+    const input = document.getElementById('openingBalanceInput');
+    const openingBalance = parseFloat(input.value);
+    if (!Number.isFinite(openingBalance) || openingBalance < 0) {
+        alert('يرجى إدخال رصيد افتتاحي صحيح');
+        input.focus();
+        return;
+    }
+
+    const button = document.getElementById('btnConfirmOpenShift');
+    button.disabled = true;
+    button.textContent = 'جاري البدء...';
+
+    try {
+        const res = await fetch('/pos/shift/open', {
+            method: 'POST',
+            headers: {
+                'X-CSRF-TOKEN': csrfToken,
+                'Accept': 'application/json',
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({ opening_balance: openingBalance })
+        });
+        const data = await res.json();
+        if (!res.ok || data.error) throw new Error(data.error || data.message || 'تعذر بدء الشيفت');
+
+        bootstrap.Modal.getInstance(document.getElementById('openShiftModal'))?.hide();
+        document.getElementById('pos_search')?.focus();
+    } catch (e) {
+        alert(e.message);
+    } finally {
+        button.disabled = false;
+        button.textContent = 'بدء الشيفت';
+    }
 }
 
 async function closeShift() {
@@ -495,6 +574,8 @@ async function confirmCloseShift() {
 
 // Initialize button event listeners
 document.addEventListener('DOMContentLoaded', ()=>{
+  ensureShiftIsOpen();
+  document.getElementById('btnConfirmOpenShift')?.addEventListener('click', confirmOpenShift);
   async function completeCreditSale() {
     const name = document.getElementById('customerName').value.trim();
     const phone = document.getElementById('customerPhone').value.trim();

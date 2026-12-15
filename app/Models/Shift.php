@@ -58,7 +58,11 @@ class Shift extends Model
             ->first();
     }
 
-    public static function openFor(?int $userId = null, string $logMessage = 'فتح شيفت'): self
+    public static function openFor(
+        ?int $userId = null,
+        string $logMessage = 'فتح شيفت',
+        ?float $openingBalance = null
+    ): self
     {
         $userId ??= auth()->id();
 
@@ -66,10 +70,12 @@ class Shift extends Model
             return $existing;
         }
 
+        $openingBalance ??= static::suggestedOpeningBalance($userId);
+
         $shift = static::create([
             'user_id' => $userId,
             'opened_at' => now(),
-            'opening_balance' => 0,
+            'opening_balance' => $openingBalance,
             'total_sales' => 0,
             'total_returns' => 0,
             'net_total' => 0,
@@ -82,6 +88,26 @@ class Shift extends Model
         ActivityLog::log('shift_opened', static::class, $shift->id, "{$logMessage}: {$userName}");
 
         return $shift;
+    }
+
+    public static function suggestedOpeningBalance(?int $userId = null): float
+    {
+        $userId ??= auth()->id();
+
+        $previousShift = static::where('user_id', $userId)
+            ->whereNotNull('closed_at')
+            ->orderByDesc('closed_at')
+            ->first();
+
+        if (! $previousShift) {
+            return 0.0;
+        }
+
+        return (float) (
+            $previousShift->actual_cash !== null
+                ? $previousShift->actual_cash
+                : $previousShift->opening_balance
+        );
     }
 
     /**

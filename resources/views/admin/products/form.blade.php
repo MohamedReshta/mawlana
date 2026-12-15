@@ -77,7 +77,7 @@
             <input type="number" name="min_quantity" value="{{ old('min_quantity', $product->min_quantity ?? 5) }}">
         </div>
         <div class="form-group">
-            <label>المورد</label>
+            <label>التاجر / الشركة</label>
             <select name="supplier_id">
                 <option value="">-- بدون --</option>
                 @foreach($suppliers as $s)
@@ -86,8 +86,20 @@
             </select>
         </div>
         <div class="form-group">
-            <label>تاريخ الصلاحية (اختياري)</label>
-            <input type="date" name="expiry_date" value="{{ old('expiry_date', $product->expiry_date?->format('Y-m-d')) }}">
+            <label for="productionDate">تاريخ الإنتاج (اختياري)</label>
+            <input id="productionDate" type="date" name="production_date" value="{{ old('production_date', $product->production_date?->format('Y-m-d')) }}">
+            <small style="display:block;margin-top:.35rem;color:#64748b">تاريخ تصنيع المنتج المطبوع على العبوة.</small>
+            @error('production_date')
+                <span class="error" style="color:#dc2626;display:block;margin-top:.25rem">{{ $message }}</span>
+            @enderror
+        </div>
+        <div class="form-group">
+            <label for="expiryDate">تاريخ انتهاء الصلاحية (اختياري)</label>
+            <input id="expiryDate" type="date" name="expiry_date" value="{{ old('expiry_date', $product->expiry_date?->format('Y-m-d')) }}">
+            <small style="display:block;margin-top:.35rem;color:#64748b">آخر تاريخ يُنصح باستخدام المنتج قبله. لا يمكن أن يسبق تاريخ الإنتاج.</small>
+            @error('expiry_date')
+                <span class="error" style="color:#dc2626;display:block;margin-top:.25rem">{{ $message }}</span>
+            @enderror
         </div>
         <div class="form-group">
             <label>صورة المنتج (اختياري)</label>

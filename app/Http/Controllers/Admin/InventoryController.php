@@ -130,7 +130,7 @@ class InventoryController extends Controller
     }
 
 /**
-     * إضافة مخزون من المورد مع دعم التغليف
+     * إضافة مخزون من التاجر أو الشركة مع دعم التغليف
      */
     public function addStock(Request $request)
     {

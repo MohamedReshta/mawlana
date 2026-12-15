@@ -12,10 +12,12 @@
             <option value="day" {{ $period === 'day' ? 'selected' : '' }}>يوم</option>
             <option value="month" {{ $period === 'month' ? 'selected' : '' }}>شهر</option>
         </select>
+        @error('period')<div class="text-danger">{{ $message }}</div>@enderror
     </div>
     <div class="form-group">
         <label>التاريخ</label>
         <input type="{{ $period === 'day' ? 'date' : 'month' }}" name="date" value="{{ $date }}">
+        @error('date')<div class="text-danger">{{ $message }}</div>@enderror
     </div>
     <button type="submit" class="btn btn-primary">عرض</button>
 </form>
@@ -36,9 +38,11 @@
     <table>
         <thead><tr><th>المنتج</th><th>الكمية</th><th>الربح</th></tr></thead>
         <tbody>
-            @foreach($topProducts as $p)
+            @forelse($topProducts as $p)
             <tr><td>{{ $p->name }}</td><td>{{ $p->total_sold }}</td><td>{{ number_format($p->total_profit ?? 0, 2) }}</td></tr>
-            @endforeach
+            @empty
+            <tr><td colspan="3" class="text-muted">لا توجد مبيعات في هذه الفترة</td></tr>
+            @endforelse
         </tbody>
     </table>
 </div>
@@ -48,9 +52,11 @@
     <table>
         <thead><tr><th>العميل</th><th>إجمالي المشتريات</th></tr></thead>
         <tbody>
-            @foreach($topCustomers as $c)
+            @forelse($topCustomers as $c)
             <tr><td>{{ $c->name }}</td><td>{{ number_format($c->total_spent ?? 0, 2) }}</td></tr>
-            @endforeach
+            @empty
+            <tr><td colspan="2" class="text-muted">لا توجد مشتريات مسجلة لعملاء في هذه الفترة</td></tr>
+            @endforelse
         </tbody>
     </table>
 </div>
@@ -66,22 +72,46 @@
 
 @push('scripts')
 <script>
+const reportPeriod = document.querySelector('[name="period"]');
+const reportDate = document.querySelector('[name="date"]');
+reportPeriod.addEventListener('change', function(){
+    const isDay = this.value === 'day';
+    const nextType = isDay ? 'date' : 'month';
+    if (reportDate.type === nextType) return;
+
+    const currentValue = reportDate.value;
+    reportDate.type = nextType;
+    reportDate.value = isDay
+        ? (/^\d{4}-\d{2}$/.test(currentValue) ? `${currentValue}-01` : '')
+        : currentValue.slice(0, 7);
+});
+
 document.getElementById('reprintBtn').addEventListener('click', async function(){
     const id = document.getElementById('reprintSaleId').value.trim();
     const msg = document.getElementById('reprintMsg');
     if(!id){ msg.textContent = 'أدخل رقم الفاتورة أولاً'; return; }
+    const printWindow = window.open('', '_blank');
+    if(!printWindow){ msg.textContent = 'اسمح بفتح النوافذ المنبثقة لإعادة طباعة الفاتورة'; return; }
     msg.textContent = 'جاري تحميل الفاتورة...';
     try{
         const res = await fetch(`/pos/receipt/${encodeURIComponent(id)}`);
-        if(!res.ok){ msg.textContent = 'لم يتم العثور على الفاتورة'; return; }
+        if(!res.ok){
+            printWindow.close();
+            msg.textContent = 'لم يتم العثور على الفاتورة';
+            return;
+        }
         const html = await res.text();
-        const w = window.open('', '_blank');
-        w.document.open();
-        w.document.write(html);
-        w.document.close();
-        w.print();
+        printWindow.document.open();
+        printWindow.document.write(html);
+        printWindow.document.close();
+        printWindow.focus();
+        printWindow.print();
         msg.textContent = 'تم الإرسال للطابعة';
-    }catch(e){ msg.textContent = 'حدث خطأ'; console.error(e); }
+    }catch(e){
+        printWindow.close();
+        msg.textContent = 'حدث خطأ أثناء تحميل الفاتورة';
+        console.error(e);
+    }
 });
 </script>
 @endpush
